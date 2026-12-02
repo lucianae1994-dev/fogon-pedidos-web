@@ -112,7 +112,7 @@ function aplicarModoInvitado() {
   $('#avisoInvitado').classList.toggle('hidden', !inv);
   const puedeRevender = !inv && verPrecio();
   $('#margenBox').classList.toggle('hidden', !puedeRevender);
-  $('#btnPagarCarrito').classList.toggle('hidden', !(clienteActual && clienteActual.pago_mp && puedeRevender));
+  $('#pagoOnlineBox').classList.toggle('hidden', !(clienteActual && clienteActual.pago_mp && puedeRevender));
   $('#inputMargen').value = puedeRevender && clienteActual.margen_reventa ? clienteActual.margen_reventa : '';
 }
 

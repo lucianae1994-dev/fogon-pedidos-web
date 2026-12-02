@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" href="fotos/logoagroelfogon150.png">
 <link rel="apple-touch-icon" href="fotos/logoagroelfogon150.png">
 <meta name="theme-color" content="#234f38">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 
@@ -86,7 +86,20 @@
         <textarea id="notasPedido" placeholder="Notas para el pedido (opcional)"></textarea>
         <div class="carrito-total">Total: <strong id="carritoTotal">$ 0</strong></div>
         <button id="btnConfirmarPedido" class="btn-primario">Confirmar pedido</button>
-        <button id="btnPagarCarrito" class="btn-mp btn-mp-block hidden" type="button">Confirmar y pagar con Mercado Pago</button>
+        <div id="pagoOnlineBox" class="pago-box hidden">
+          <div class="pago-sep"><span>o pag&aacute; ahora</span></div>
+          <div class="pago-card">
+            <div class="pago-head">
+              <img src="fotos/mercadopago.png" alt="Mercado Pago" class="pago-logo" onerror="this.style.display='none'">
+              <div>
+                <strong>Pag&aacute; online, f&aacute;cil y seguro</strong>
+                <small>Tarjeta de cr&eacute;dito, d&eacute;bito o dinero en cuenta</small>
+              </div>
+            </div>
+            <button id="btnPagarCarrito" class="btn-mp btn-mp-block" type="button">Pagar ahora con Mercado Pago</button>
+            <small class="pago-nota">&#128274; Vas a pagar en el sitio de Mercado Pago. Tu pedido queda registrado igual.</small>
+          </div>
+        </div>
         <p id="carritoError" class="error hidden"></p>
       </div>
     </div>
@@ -163,6 +176,6 @@
     <div><strong>Agroveterinaria El Fog&oacute;n</strong><br>Proveedor Veterinario &middot; catalogofogon.com</div>
   </footer>
 
-  <script src="app.js?v=18"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>

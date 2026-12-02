@@ -500,3 +500,15 @@ body { overflow-x: hidden; }
 .btn-mp:disabled { opacity: .7; cursor: wait; }
 .pagado-badge { display: inline-block; padding: 6px 14px; border-radius: 999px; background: #e5f3ea; color: #1f7a45; font-weight: 800; font-size: 13px; }
 .btn-mp-block { width: 100%; margin-top: 10px; padding: 13px 20px; font-size: 15px; }
+
+/* ---- Bloque de pago online (carrito) ---- */
+.pago-box { margin-top: 14px; }
+.pago-sep { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; margin-bottom: 10px; }
+.pago-sep::before, .pago-sep::after { content: ""; flex: 1; height: 1px; background: var(--border, #e5e7eb); }
+.pago-card { border: 1.5px solid #bfe3f5; background: #f2faff; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.pago-head { display: flex; align-items: center; gap: 12px; }
+.pago-head strong { display: block; font-size: 15px; color: #0b4f6c; }
+.pago-head small { display: block; font-size: 12.5px; color: #4b6b7a; margin-top: 2px; line-height: 1.3; }
+.pago-logo { height: 38px; width: auto; max-width: 110px; object-fit: contain; flex-shrink: 0; }
+.pago-card .btn-mp-block { margin-top: 0; padding: 12px 16px; font-size: 15px; border-radius: 12px; }
+.pago-nota { font-size: 11.5px; color: #5a7584; text-align: center; line-height: 1.35; }
