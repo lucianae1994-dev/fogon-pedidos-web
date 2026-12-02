@@ -333,14 +333,7 @@ switch ($accion) {
             $dup = $mysqli->errno === 1062;
             json_error($dup ? 'Ese codigo de acceso ya esta en uso.' : ('Error al guardar: ' . $mysqli->error));
         }
-        $cid = $id > 0 ? $id : $mysqli->insert_id;
-        if (isset($b['pago_mp'])) {
-            $pm = (int)!!$b['pago_mp'];
-            $s2 = $mysqli->prepare("UPDATE clientes SET pago_mp=? WHERE id=?");
-            $s2->bind_param('ii', $pm, $cid);
-            $s2->execute();
-        }
-        json_out(['ok' => true, 'id' => $cid]);
+        json_out(['ok' => true, 'id' => $id > 0 ? $id : $mysqli->insert_id]);
         break;
 
     case 'clientes_eliminar':

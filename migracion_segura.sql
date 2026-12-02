@@ -47,6 +47,3 @@ ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pagado TINYINT(1) NOT NULL DEFAULT 
 ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pagado_en DATETIME NULL;
 ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pago_monto DECIMAL(12,2) NULL;
 
--- Pago online con Mercado Pago: solo para clientes habilitados (se prueba con la programadora)
-ALTER TABLE clientes ADD COLUMN IF NOT EXISTS pago_mp TINYINT(1) NOT NULL DEFAULT 0;
-UPDATE clientes SET pago_mp = 1 WHERE nombre LIKE '%Programadora%';

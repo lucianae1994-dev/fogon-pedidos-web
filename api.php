@@ -89,6 +89,14 @@ function mp_link_pedido(mysqli $mysqli, int $id): array {
     return ['link' => $link, 'total' => $total];
 }
 
+/** Quien puede pagar online con Mercado Pago. Por ahora solo el cliente con
+ * este codigo de acceso (para probar). Cuando este listo para todos: dejar ''. */
+const MP_SOLO_CODIGO = '1234';
+function mp_habilitado(array $cliente): bool {
+    if (!empty($cliente['es_invitado'])) return false;
+    return MP_SOLO_CODIGO === '' || (string)$cliente['codigo_acceso'] === MP_SOLO_CODIGO;
+}
+
 function stock_nivel(?int $actual, ?int $minimo): string {
     if ($actual !== null && $actual <= 0) return 'agotado';
     if ($actual !== null && $minimo !== null && $actual <= $minimo) return 'bajo';
@@ -192,7 +200,7 @@ switch ($accion) {
                 'nivel_precio' => $cliente['nivel_precio'],
                 'ver_precio' => ver_precio($cliente['nivel_precio']),
                 'margen_reventa' => (float)($cliente['margen_reventa'] ?? 0),
-                'pago_mp' => !empty($cliente['pago_mp']),
+                'pago_mp' => mp_habilitado($cliente),
             ],
         ]);
         break;
@@ -519,7 +527,7 @@ switch ($accion) {
         $b = body_json();
         $cliente = cliente_por_codigo($mysqli, (string)($b['codigo'] ?? ''));
         if (!$cliente) json_error('Codigo de acceso invalido.', 401);
-        if (empty($cliente['pago_mp'])) json_error('El pago online no esta habilitado para tu cuenta.', 403);
+        if (!mp_habilitado($cliente)) json_error('El pago online no esta habilitado para tu cuenta.', 403);
         $pid = (int)($b['pedido_id'] ?? 0);
         $stmt = $mysqli->prepare("SELECT cliente_id FROM pedidos WHERE id=?");
         $stmt->bind_param('i', $pid);
