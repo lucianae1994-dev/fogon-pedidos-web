@@ -503,8 +503,31 @@ function mostrarConfirmacion(pedido) {
   const totalRow = document.querySelector('.conf-total');
   if (totalRow) totalRow.classList.toggle('hidden', !verPrecio());
   $('#confTotal').textContent = money(pedido.total);
+  $('#btnPagarConf').classList.toggle('hidden', !puedePagarOnline(pedido));
   mostrarVista('#vistaConfirmacion');
 }
+
+// ---- Pago online con Mercado Pago (solo clientes habilitados desde el servidor) ----
+function puedePagarOnline(p) {
+  return !!(clienteActual && clienteActual.pago_mp && !esInvitado() && verPrecio()
+    && p.tipo !== 'cotizacion' && !Number(p.pagado) && p.estado !== 'cancelado' && Number(p.total) > 0);
+}
+async function pagarPedido(id, btn) {
+  const texto = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Abriendo Mercado Pago...';
+  try {
+    const r = await llamar('pedido_pagar', { codigo: codigoActual, pedido_id: id });
+    window.location.href = r.link;
+  } catch (err) {
+    alert(err.message);
+    btn.disabled = false;
+    btn.textContent = texto;
+  }
+}
+$('#btnPagarConf').addEventListener('click', (e) => {
+  if (pedidoConfirmadoActual) pagarPedido(pedidoConfirmadoActual.id, e.currentTarget);
+});
 
 $('#btnNuevoPedido').addEventListener('click', () => mostrarVista('#vistaCatalogo'));
 $('#btnDescargarPdfConf').addEventListener('click', () => {
@@ -581,6 +604,7 @@ function renderMisPedidos(pedidos) {
       ${notasHtml}
       <div class="pedido-card-footer">
         <button type="button" class="btn-pdf" data-accion="pdf-pedido" data-id="${p.id}">&#128196; Exportar PDF</button>
+        ${Number(p.pagado) ? '<span class="pagado-badge">&#10003; Pagado</span>' : (puedePagarOnline(p) ? `<button type="button" class="btn-mp" data-accion="pagar-pedido" data-id="${p.id}">Pagar con Mercado Pago</button>` : '')}
         ${verPrecio() ? `<div class="pedido-card-total">Total: <strong>${money(p.total)}</strong></div>` : ''}
       </div>
     `;
@@ -589,6 +613,8 @@ function renderMisPedidos(pedidos) {
 }
 
 $('#listaMisPedidos').addEventListener('click', (e) => {
+  const pagar = e.target.closest('button[data-accion="pagar-pedido"]');
+  if (pagar) { pagarPedido(Number(pagar.dataset.id), pagar); return; }
   const btn = e.target.closest('button[data-accion="pdf-pedido"]');
   if (!btn) return;
   const pedido = misPedidosCache.find((p) => String(p.id) === btn.dataset.id);

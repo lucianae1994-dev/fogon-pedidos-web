@@ -38,3 +38,15 @@ ALTER TABLE pedidos MODIFY estado ENUM('nuevo','visto','confirmado','pendiente_p
 
 -- Margen de reventa que cada cliente define en el catalogo
 ALTER TABLE clientes ADD COLUMN IF NOT EXISTS margen_reventa DECIMAL(6,2) NOT NULL DEFAULT 0;
+
+-- Mercado Pago: link de pago y estado de cobro por pedido
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS mp_link VARCHAR(600) NULL;
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS mp_preference_id VARCHAR(100) NULL;
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS mp_payment_id VARCHAR(40) NULL;
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pagado TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pagado_en DATETIME NULL;
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pago_monto DECIMAL(12,2) NULL;
+
+-- Pago online con Mercado Pago: solo para clientes habilitados (se prueba con la programadora)
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS pago_mp TINYINT(1) NOT NULL DEFAULT 0;
+UPDATE clientes SET pago_mp = 1 WHERE nombre LIKE '%Programadora%';

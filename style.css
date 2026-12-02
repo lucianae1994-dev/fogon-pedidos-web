@@ -493,3 +493,9 @@ body { overflow-x: hidden; }
 .pie { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 22px 16px; margin-top: 30px; background: var(--primary-dark); color: #e8f1ec; font-size: 13px; line-height: 1.5; text-align: left; border-top: 3px solid var(--accent); }
 .pie-logo { width: 44px; height: 44px; border-radius: 50%; background: #fff; padding: 2px; }
 @media (max-width: 640px) { .brand-logo { width: 38px; height: 38px; } .brand-texto { font-size: 16px; } .brand-texto small { font-size: 9px; letter-spacing: 1.4px; } }
+
+/* ---- Pago con Mercado Pago ---- */
+.btn-mp { display: inline-flex; align-items: center; justify-content: center; padding: 10px 20px; border-radius: 999px; border: none; background: #009ee3; color: #fff; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: var(--shadow); }
+.btn-mp:hover { background: #0086c3; }
+.btn-mp:disabled { opacity: .7; cursor: wait; }
+.pagado-badge { display: inline-block; padding: 6px 14px; border-radius: 999px; background: #e5f3ea; color: #1f7a45; font-weight: 800; font-size: 13px; }

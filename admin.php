@@ -333,7 +333,14 @@ switch ($accion) {
             $dup = $mysqli->errno === 1062;
             json_error($dup ? 'Ese codigo de acceso ya esta en uso.' : ('Error al guardar: ' . $mysqli->error));
         }
-        json_out(['ok' => true, 'id' => $id > 0 ? $id : $mysqli->insert_id]);
+        $cid = $id > 0 ? $id : $mysqli->insert_id;
+        if (isset($b['pago_mp'])) {
+            $pm = (int)!!$b['pago_mp'];
+            $s2 = $mysqli->prepare("UPDATE clientes SET pago_mp=? WHERE id=?");
+            $s2->bind_param('ii', $pm, $cid);
+            $s2->execute();
+        }
+        json_out(['ok' => true, 'id' => $cid]);
         break;
 
     case 'clientes_eliminar':
@@ -420,10 +427,95 @@ switch ($accion) {
     case 'config_get':
         $out = ['max_unidades_default' => 10, 'max_pedidos_dia_default' => 5, 'max_cotizaciones_dia_invitado' => 3];
         $res = $mysqli->query("SELECT clave, valor FROM config_portal");
+        $mpTok = '';
         while ($r = $res->fetch_assoc()) {
             if (array_key_exists($r['clave'], $out)) $out[$r['clave']] = (int)$r['valor'];
+            if ($r['clave'] === 'mp_access_token') $mpTok = trim((string)$r['valor']);
         }
+        // El Access Token nunca se devuelve: solo si esta cargado y de que tipo es.
+        $out['mp_configurado'] = $mpTok !== '';
+        $out['mp_modo'] = $mpTok === '' ? '' : (strpos($mpTok, 'TEST-') === 0 ? 'prueba' : 'produccion');
         json_out(['config' => $out]);
+        break;
+
+    // ------------------------------------------------------------------
+    // Mercado Pago: crea un link de pago (Checkout Pro) para un pedido.
+    // Body: { "id": 12, "nuevo": false }
+    // ------------------------------------------------------------------
+    case 'pedido_link_pago':
+        $b = body_json();
+        $id = (int)($b['id'] ?? 0);
+        $r = $mysqli->query("SELECT valor FROM config_portal WHERE clave='mp_access_token'");
+        $token = ($r && ($row = $r->fetch_assoc())) ? trim((string)$row['valor']) : '';
+        if ($token === '') json_error('Falta cargar el Access Token de Mercado Pago (pestaña Clientes del programa).');
+
+        $stmt = $mysqli->prepare("SELECT id, tipo, total, pagado, mp_link FROM pedidos WHERE id=?");
+        $stmt->bind_param('i', $id);
+        $stmt->execute();
+        $ped = $stmt->get_result()->fetch_assoc();
+        if (!$ped) json_error('Pedido no encontrado.', 404);
+        if ($ped['tipo'] === 'cotizacion') json_error('Una cotizacion no se cobra: primero tiene que ser un pedido.');
+        if ((int)$ped['pagado'] === 1) json_error('Este pedido ya esta pagado.');
+        $total = round((float)$ped['total'], 2);
+        if ($total <= 0) json_error('El pedido no tiene un total para cobrar.');
+        if (!empty($ped['mp_link']) && empty($b['nuevo'])) {
+            json_out(['ok' => true, 'link' => $ped['mp_link'], 'total' => $total, 'existente' => true]);
+        }
+
+        $stmt = $mysqli->prepare("SELECT nombre, cantidad, precio_unitario FROM pedido_items WHERE pedido_id=?");
+        $stmt->bind_param('i', $id);
+        $stmt->execute();
+        $items = [];
+        $suma = 0.0;
+        foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $it) {
+            $items[] = [
+                'title' => mb_substr((string)$it['nombre'], 0, 250),
+                'quantity' => (int)$it['cantidad'],
+                'unit_price' => round((float)$it['precio_unitario'], 2),
+                'currency_id' => 'ARS',
+            ];
+            $suma += round((float)$it['precio_unitario'], 2) * (int)$it['cantidad'];
+        }
+        // Si los renglones no suman el total (descuentos, redondeos), se cobra un solo item.
+        if (!$items || abs($suma - $total) > 0.5) {
+            $items = [['title' => "Pedido #$id - El Fogon", 'quantity' => 1, 'unit_price' => $total, 'currency_id' => 'ARS']];
+        }
+
+        $base = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'catalogofogon.com') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\');
+        $pref = [
+            'items' => $items,
+            'external_reference' => (string)$id,
+            'notification_url' => $base . '/api.php?accion=mp_webhook',
+            'back_urls' => ['success' => $base . '/', 'failure' => $base . '/', 'pending' => $base . '/'],
+            'auto_return' => 'approved',
+            'statement_descriptor' => 'EL FOGON',
+        ];
+        $ch = curl_init('https://api.mercadopago.com/checkout/preferences');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_TIMEOUT => 25,
+            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token, 'Content-Type: application/json'],
+            CURLOPT_POSTFIELDS => json_encode($pref, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ]);
+        $resp = curl_exec($ch);
+        $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        $data = $resp ? json_decode($resp, true) : null;
+        if (!in_array($http, [200, 201], true) || !is_array($data) || empty($data['init_point'])) {
+            $msg = is_array($data) ? (string)($data['message'] ?? $data['error'] ?? '') : '';
+            json_error('Mercado Pago rechazo la solicitud (' . $http . '). ' . $msg, 502);
+        }
+        $link = strpos($token, 'TEST-') === 0 && !empty($data['sandbox_init_point'])
+            ? (string)$data['sandbox_init_point'] : (string)$data['init_point'];
+        $prefId = (string)($data['id'] ?? '');
+        $stmt = $mysqli->prepare(
+            "UPDATE pedidos SET mp_link=?, mp_preference_id=?,
+                    estado = IF(estado IN ('nuevo','visto'), 'pendiente_pago', estado) WHERE id=?"
+        );
+        $stmt->bind_param('ssi', $link, $prefId, $id);
+        $stmt->execute();
+        json_out(['ok' => true, 'link' => $link, 'total' => $total, 'existente' => false]);
         break;
 
     case 'ofertas_get':
@@ -467,6 +559,14 @@ switch ($accion) {
         foreach (['max_unidades_default', 'max_pedidos_dia_default', 'max_cotizaciones_dia_invitado'] as $k) {
             if (!isset($b[$k]) || !ctype_digit((string)$b[$k])) continue;
             $v = (string)(int)$b[$k];
+            $stmt->bind_param('ss', $k, $v);
+            $stmt->execute();
+        }
+        // Access Token de Mercado Pago (se guarda solo si viene con valor; "-" lo borra).
+        if (isset($b['mp_access_token']) && trim((string)$b['mp_access_token']) !== '') {
+            $k = 'mp_access_token';
+            $v = trim((string)$b['mp_access_token']);
+            if ($v === '-') $v = '';
             $stmt->bind_param('ss', $k, $v);
             $stmt->execute();
         }

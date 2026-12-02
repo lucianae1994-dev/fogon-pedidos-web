@@ -20,6 +20,75 @@ function ver_precio(string $nivel): bool {
  * el stock_status que ya se usaba. 'agotado' siempre gana (se muestra en rojo
  * con el texto "Consultar stock"); si no hay datos de minimo/actual cargados,
  * se asume 'alto' (disponible) para no romper productos viejos sin esos datos. */
+/** Crea (o reutiliza) el link de pago de Mercado Pago de un pedido. Corta con
+ * json_error si algo falla. Devuelve ['link' => ..., 'total' => ...]. */
+function mp_link_pedido(mysqli $mysqli, int $id): array {
+    $r = $mysqli->query("SELECT valor FROM config_portal WHERE clave='mp_access_token'");
+    $token = ($r && ($row = $r->fetch_assoc())) ? trim((string)$row['valor']) : '';
+    if ($token === '') json_error('El pago online todavia no esta disponible.', 503);
+
+    $stmt = $mysqli->prepare("SELECT id, tipo, total, pagado, mp_link FROM pedidos WHERE id=?");
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $ped = $stmt->get_result()->fetch_assoc();
+    if (!$ped) json_error('Pedido no encontrado.', 404);
+    if ($ped['tipo'] === 'cotizacion') json_error('Una cotizacion no se paga.');
+    if ((int)$ped['pagado'] === 1) json_error('Este pedido ya esta pagado.');
+    $total = round((float)$ped['total'], 2);
+    if ($total <= 0) json_error('El pedido no tiene un total para pagar.');
+    if (!empty($ped['mp_link'])) return ['link' => $ped['mp_link'], 'total' => $total];
+
+    $stmt = $mysqli->prepare("SELECT nombre, cantidad, precio_unitario FROM pedido_items WHERE pedido_id=?");
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $items = [];
+    $suma = 0.0;
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $it) {
+        $items[] = [
+            'title' => mb_substr((string)$it['nombre'], 0, 250),
+            'quantity' => (int)$it['cantidad'],
+            'unit_price' => round((float)$it['precio_unitario'], 2),
+            'currency_id' => 'ARS',
+        ];
+        $suma += round((float)$it['precio_unitario'], 2) * (int)$it['cantidad'];
+    }
+    if (!$items || abs($suma - $total) > 0.5) {
+        $items = [['title' => "Pedido #$id - El Fogon", 'quantity' => 1, 'unit_price' => $total, 'currency_id' => 'ARS']];
+    }
+    $base = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'catalogofogon.com') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\');
+    $pref = [
+        'items' => $items,
+        'external_reference' => (string)$id,
+        'notification_url' => $base . '/api.php?accion=mp_webhook',
+        'back_urls' => ['success' => $base . '/', 'failure' => $base . '/', 'pending' => $base . '/'],
+        'auto_return' => 'approved',
+        'statement_descriptor' => 'EL FOGON',
+    ];
+    $ch = curl_init('https://api.mercadopago.com/checkout/preferences');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 25,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token, 'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode($pref, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+    ]);
+    $resp = curl_exec($ch);
+    $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $data = $resp ? json_decode($resp, true) : null;
+    if (!in_array($http, [200, 201], true) || !is_array($data) || empty($data['init_point'])) {
+        json_error('No se pudo generar el pago. Proba de nuevo en un momento.', 502);
+    }
+    $link = (strpos($token, 'TEST-') === 0 && !empty($data['sandbox_init_point']))
+        ? (string)$data['sandbox_init_point'] : (string)$data['init_point'];
+    $prefId = (string)($data['id'] ?? '');
+    $stmt = $mysqli->prepare(
+        "UPDATE pedidos SET mp_link=?, mp_preference_id=?,
+                estado = IF(estado IN ('nuevo','visto'), 'pendiente_pago', estado) WHERE id=?"
+    );
+    $stmt->bind_param('ssi', $link, $prefId, $id);
+    $stmt->execute();
+    return ['link' => $link, 'total' => $total];
+}
+
 function stock_nivel(?int $actual, ?int $minimo): string {
     if ($actual !== null && $actual <= 0) return 'agotado';
     if ($actual !== null && $minimo !== null && $actual <= $minimo) return 'bajo';
@@ -123,6 +192,7 @@ switch ($accion) {
                 'nivel_precio' => $cliente['nivel_precio'],
                 'ver_precio' => ver_precio($cliente['nivel_precio']),
                 'margen_reventa' => (float)($cliente['margen_reventa'] ?? 0),
+                'pago_mp' => !empty($cliente['pago_mp']),
             ],
         ]);
         break;
@@ -403,7 +473,7 @@ switch ($accion) {
 
         $clienteId = (int)$cliente['id'];
         $stmt = $mysqli->prepare(
-            "SELECT id, estado, total, notas, creado_en FROM pedidos WHERE cliente_id=? ORDER BY creado_en DESC LIMIT 50"
+            "SELECT id, estado, total, notas, creado_en, pagado, tipo FROM pedidos WHERE cliente_id=? ORDER BY creado_en DESC LIMIT 50"
         );
         $stmt->bind_param('i', $clienteId);
         $stmt->execute();
@@ -441,6 +511,70 @@ switch ($accion) {
         }
 
         json_out(['pedidos' => $pedidos, 'ver_precio' => ver_precio($cliente['nivel_precio'])]);
+        break;
+
+    // Pago online del propio pedido (solo clientes con pago_mp habilitado).
+    // Body: { "codigo": "...", "pedido_id": 12 }
+    case 'pedido_pagar':
+        $b = body_json();
+        $cliente = cliente_por_codigo($mysqli, (string)($b['codigo'] ?? ''));
+        if (!$cliente) json_error('Codigo de acceso invalido.', 401);
+        if (empty($cliente['pago_mp'])) json_error('El pago online no esta habilitado para tu cuenta.', 403);
+        $pid = (int)($b['pedido_id'] ?? 0);
+        $stmt = $mysqli->prepare("SELECT cliente_id FROM pedidos WHERE id=?");
+        $stmt->bind_param('i', $pid);
+        $stmt->execute();
+        $dueno = $stmt->get_result()->fetch_assoc();
+        if (!$dueno || (int)$dueno['cliente_id'] !== (int)$cliente['id']) json_error('Pedido no encontrado.', 404);
+        $res = mp_link_pedido($mysqli, $pid);
+        json_out(['ok' => true, 'link' => $res['link'], 'total' => $res['total']]);
+        break;
+
+    // ------------------------------------------------------------------
+    // Webhook de Mercado Pago. No se confia en lo que manda el POST: solo se
+    // toma el id del pago y se lo consulta a Mercado Pago con el Access Token.
+    // ------------------------------------------------------------------
+    case 'mp_webhook':
+        $token = '';
+        $r = $mysqli->query("SELECT valor FROM config_portal WHERE clave='mp_access_token'");
+        if ($r && ($row = $r->fetch_assoc())) $token = trim((string)$row['valor']);
+        if ($token === '') json_out(['ok' => true, 'ignorado' => 'sin token']);
+
+        $b = body_json();
+        $tipo = (string)($b['type'] ?? $_GET['type'] ?? $_GET['topic'] ?? '');
+        $pagoId = (string)($b['data']['id'] ?? $_GET['data_id'] ?? $_GET['data.id'] ?? $_GET['id'] ?? '');
+        if ($tipo !== 'payment' || !preg_match('/^\d+$/', $pagoId)) json_out(['ok' => true, 'ignorado' => 'no es un pago']);
+
+        $ch = curl_init('https://api.mercadopago.com/v1/payments/' . $pagoId);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 20,
+            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token],
+        ]);
+        $resp = curl_exec($ch);
+        $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        $pago = $resp ? json_decode($resp, true) : null;
+        if ($http !== 200 || !is_array($pago)) json_error('No se pudo consultar el pago.', 502); // MP reintenta
+
+        if (($pago['status'] ?? '') === 'approved' && preg_match('/^\d+$/', (string)($pago['external_reference'] ?? ''))) {
+            $pid = (int)$pago['external_reference'];
+            $monto = (float)($pago['transaction_amount'] ?? 0);
+            $stmt = $mysqli->prepare("SELECT total FROM pedidos WHERE id=?");
+            $stmt->bind_param('i', $pid);
+            $stmt->execute();
+            $ped = $stmt->get_result()->fetch_assoc();
+            if ($ped && $monto + 0.01 >= (float)$ped['total']) {
+                $stmt = $mysqli->prepare(
+                    "UPDATE pedidos SET pagado=1, pagado_en=IFNULL(pagado_en, NOW()), mp_payment_id=?, pago_monto=?,
+                            estado = IF(estado IN ('nuevo','visto','pendiente_pago'), 'confirmado', estado)
+                     WHERE id=?"
+                );
+                $stmt->bind_param('sdi', $pagoId, $monto, $pid);
+                $stmt->execute();
+            }
+        }
+        json_out(['ok' => true]);
         break;
 
     default:
