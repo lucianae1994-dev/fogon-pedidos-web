@@ -112,6 +112,7 @@ function aplicarModoInvitado() {
   $('#avisoInvitado').classList.toggle('hidden', !inv);
   const puedeRevender = !inv && verPrecio();
   $('#margenBox').classList.toggle('hidden', !puedeRevender);
+  $('#btnPagarCarrito').classList.toggle('hidden', !(clienteActual && clienteActual.pago_mp && puedeRevender));
   $('#inputMargen').value = puedeRevender && clienteActual.margen_reventa ? clienteActual.margen_reventa : '';
 }
 
@@ -440,7 +441,7 @@ function actualizarCarritoUI() {
 $('#btnCarrito').addEventListener('click', () => $('#panelCarrito').classList.remove('hidden'));
 $('#btnCerrarCarrito').addEventListener('click', () => $('#panelCarrito').classList.add('hidden'));
 
-$('#btnConfirmarPedido').addEventListener('click', async () => {
+async function confirmarPedido(pagar) {
   const items = Object.values(carrito).map(({ producto, cantidad }) => ({ sku: producto.sku, cantidad }));
   $('#carritoError').classList.add('hidden');
   if (items.length === 0) {
@@ -467,6 +468,7 @@ $('#btnConfirmarPedido').addEventListener('click', async () => {
       notas: $('#notasPedido').value.trim(),
     });
     mostrarConfirmacion(data.pedido);
+    if (pagar && puedePagarOnline(data.pedido)) pagarPedido(data.pedido.id, $('#btnPagarConf'));
     carrito = {};
     actualizarCarritoUI();
     $('#notasPedido').value = '';
@@ -475,7 +477,9 @@ $('#btnConfirmarPedido').addEventListener('click', async () => {
     $('#carritoError').textContent = err.message;
     $('#carritoError').classList.remove('hidden');
   }
-});
+}
+$('#btnConfirmarPedido').addEventListener('click', () => confirmarPedido(false));
+$('#btnPagarCarrito').addEventListener('click', () => confirmarPedido(true));
 
 let pedidoConfirmadoActual = null;
 

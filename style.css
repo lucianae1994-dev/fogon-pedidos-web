@@ -499,3 +499,4 @@ body { overflow-x: hidden; }
 .btn-mp:hover { background: #0086c3; }
 .btn-mp:disabled { opacity: .7; cursor: wait; }
 .pagado-badge { display: inline-block; padding: 6px 14px; border-radius: 999px; background: #e5f3ea; color: #1f7a45; font-weight: 800; font-size: 13px; }
+.btn-mp-block { width: 100%; margin-top: 10px; padding: 13px 20px; font-size: 15px; }
