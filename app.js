@@ -535,7 +535,7 @@ function puedePagarOnline(p) {
     && p.tipo !== 'cotizacion' && !Number(p.pagado) && p.estado !== 'cancelado' && Number(p.total) > 0);
 }
 async function pagarPedido(id, btn) {
-  const texto = btn.textContent;
+  const texto = btn.innerHTML;
   btn.disabled = true;
   btn.textContent = 'Abriendo Mercado Pago...';
   try {
@@ -544,7 +544,7 @@ async function pagarPedido(id, btn) {
   } catch (err) {
     alert(err.message);
     btn.disabled = false;
-    btn.textContent = texto;
+    btn.innerHTML = texto;
   }
 }
 function mensajeWhatsPedido(p) {
@@ -636,7 +636,7 @@ function renderMisPedidos(pedidos) {
       ${notasHtml}
       <div class="pedido-card-footer">
         <button type="button" class="btn-pdf" data-accion="pdf-pedido" data-id="${p.id}">&#128196; Exportar PDF</button>
-        ${Number(p.pagado) ? '<span class="pagado-badge">&#10003; Pagado</span>' : (puedePagarOnline(p) ? `<button type="button" class="btn-mp" data-accion="pagar-pedido" data-id="${p.id}">Pagar con Mercado Pago</button><button type="button" class="btn-whats btn-whats-sm" data-accion="whats-pedido" data-id="${p.id}"><img src="img/whatsapp.png" alt="" class="btn-whats-img"> WhatsApp</button>` : '')}
+        ${Number(p.pagado) ? '<span class="pagado-badge">&#10003; Pagado</span>' : (puedePagarOnline(p) ? `<button type="button" class="btn-mp" data-accion="pagar-pedido" data-id="${p.id}" aria-label="Pagar con Mercado Pago"><img src="img/mercadopago.png" alt="Mercado Pago" class="btn-mp-img"> <span>Pagar ahora</span></button><button type="button" class="btn-whats btn-whats-sm" data-accion="whats-pedido" data-id="${p.id}"><img src="img/whatsapp.png" alt="" class="btn-whats-img"> WhatsApp</button>` : '')}
         ${verPrecio() ? `<div class="pedido-card-total">Total: <strong>${money(p.total)}</strong></div>` : ''}
       </div>
     `;
