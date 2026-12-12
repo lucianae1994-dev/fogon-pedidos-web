@@ -564,3 +564,12 @@ body { overflow-x: hidden; }
 .conf-botones, .pedido-card-footer { gap: 8px; }
 .pago-opcion { border-radius: 10px; }
 .pago-opcion-txt strong { font-size: 14.5px; font-weight: 600; }
+
+/* ---- Aviso al volver de Mercado Pago ---- */
+.aviso-pago { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 12px; width: min(560px, calc(100vw - 24px)); padding: 14px 16px; border-radius: 10px; background: #fff; box-shadow: 0 8px 28px rgba(0,0,0,.25); border-left: 6px solid #1f7a45; }
+.aviso-pago strong { display: block; font-size: 15.5px; color: #1f2937; }
+.aviso-pago span:not(.aviso-pago-ico) { display: block; font-size: 13.5px; color: #4b5563; margin-top: 2px; line-height: 1.35; }
+.aviso-pago-ico { flex: 0 0 34px; height: 34px; border-radius: 50%; background: #e5f3ea; color: #1f7a45; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; }
+.aviso-pago button { margin-left: auto; background: none; border: none; font-size: 24px; line-height: 1; color: #6b7280; cursor: pointer; }
+.aviso-pago-pend { border-left-color: #d99a1c; } .aviso-pago-pend .aviso-pago-ico { background: #fdf1de; color: #9a6b13; }
+.aviso-pago-err { border-left-color: #b3261e; } .aviso-pago-err .aviso-pago-ico { background: #fbe6e4; color: #b3261e; }

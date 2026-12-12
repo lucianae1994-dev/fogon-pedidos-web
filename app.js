@@ -70,6 +70,30 @@ function mostrarVista(id) {
   $(id).classList.remove('hidden');
 }
 
+// ---------------------------------------------------------------- retorno de Mercado Pago
+// Mercado Pago vuelve al catalogo con ?mp=ok|pendiente|error (y payment_id, status...).
+(function avisoRetornoPago() {
+  const q = new URLSearchParams(location.search);
+  const mp = q.get('mp');
+  if (!mp) return;
+  const pedido = q.get('external_reference');
+  const op = q.get('payment_id') || q.get('collection_id');
+  history.replaceState(null, '', location.pathname); // limpia la URL
+  const ok = mp === 'ok' && (q.get('status') || 'approved') === 'approved';
+  const pendiente = mp === 'pendiente' || q.get('status') === 'pending' || q.get('status') === 'in_process';
+  const cfg = ok
+    ? { cls: 'ok', ico: '\u2713', tit: '\u00a1Pago recibido!', txt: `Gracias por tu pago${pedido ? ' del pedido #' + pedido : ''}.${op ? ' N\u00b0 de operaci\u00f3n: ' + op + '.' : ''} En unos instantes tu pedido figura como pagado.` }
+    : pendiente
+      ? { cls: 'pend', ico: '\u23f3', tit: 'Pago pendiente', txt: 'Mercado Pago todav\u00eda est\u00e1 procesando tu pago. Cuando se acredite, tu pedido se actualiza solo.' }
+      : { cls: 'err', ico: '!', tit: 'No se pudo completar el pago', txt: 'Pod\u00e9s intentarlo de nuevo desde \u201cMis pedidos\u201d o coordinar con nosotros por WhatsApp.' };
+  const box = document.createElement('div');
+  box.className = 'aviso-pago aviso-pago-' + cfg.cls;
+  box.innerHTML = `<span class="aviso-pago-ico">${cfg.ico}</span><div><strong>${cfg.tit}</strong><span>${cfg.txt}</span></div><button type="button" aria-label="Cerrar">&times;</button>`;
+  box.querySelector('button').addEventListener('click', () => box.remove());
+  document.addEventListener('DOMContentLoaded', () => document.body.appendChild(box));
+  if (document.readyState !== 'loading') document.body.appendChild(box);
+})();
+
 // ---------------------------------------------------------------- login
 $('#formLogin').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -551,7 +575,9 @@ function mensajeWhatsPedido(p) {
   const lineas = (p.items || []).map((it) => `- ${it.cantidad} x ${it.nombre}`).join('\n');
   return `Hola! Hice el pedido #${p.id} desde el catálogo (${clienteActual ? clienteActual.nombre : ''}).\n\n${lineas}\n\n` +
     (verPrecio() ? `Total: ${money(p.total)}\n` : '') +
-    'Quiero pagarlo por transferencia / efectivo. ¿Cómo coordinamos?';
+    (p.tipo !== 'cotizacion' && !Number(p.pagado) && p.estado !== 'cancelado'
+      ? 'Quiero pagarlo por transferencia / efectivo. ¿Cómo coordinamos?'
+      : 'Quería hacerles una consulta sobre este pedido.');
 }
 $('#btnWhatsConf').addEventListener('click', () => {
   if (!pedidoConfirmadoActual) return;
@@ -636,7 +662,8 @@ function renderMisPedidos(pedidos) {
       ${notasHtml}
       <div class="pedido-card-footer">
         <button type="button" class="btn-pdf" data-accion="pdf-pedido" data-id="${p.id}">&#128196; Exportar PDF</button>
-        ${Number(p.pagado) ? '<span class="pagado-badge">&#10003; Pagado</span>' : (puedePagarOnline(p) ? `<button type="button" class="btn-mp" data-accion="pagar-pedido" data-id="${p.id}" aria-label="Pagar con Mercado Pago"><img src="img/mercadopago.png" alt="Mercado Pago" class="btn-mp-img"> <span>Pagar ahora</span></button><button type="button" class="btn-whats btn-whats-sm" data-accion="whats-pedido" data-id="${p.id}"><img src="img/whatsapp.png" alt="" class="btn-whats-img"> WhatsApp</button>` : '')}
+        ${Number(p.pagado) ? '<span class="pagado-badge">&#10003; Pagado</span>' : (puedePagarOnline(p) ? `<button type="button" class="btn-mp" data-accion="pagar-pedido" data-id="${p.id}" aria-label="Pagar con Mercado Pago"><img src="img/mercadopago.png" alt="Mercado Pago" class="btn-mp-img"> <span>Pagar ahora</span></button>` : '')}
+        <button type="button" class="btn-whats btn-whats-sm" data-accion="whats-pedido" data-id="${p.id}"><img src="img/whatsapp.png" alt="" class="btn-whats-img"> WhatsApp</button>
         ${verPrecio() ? `<div class="pedido-card-total">Total: <strong>${money(p.total)}</strong></div>` : ''}
       </div>
     `;

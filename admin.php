@@ -483,7 +483,7 @@ switch ($accion) {
             'items' => $items,
             'external_reference' => (string)$id,
             'notification_url' => $base . '/api.php?accion=mp_webhook',
-            'back_urls' => ['success' => $base . '/', 'failure' => $base . '/', 'pending' => $base . '/'],
+            'back_urls' => ['success' => $base . '/?mp=ok', 'failure' => $base . '/?mp=error', 'pending' => $base . '/?mp=pendiente'],
             'auto_return' => 'approved',
             'statement_descriptor' => 'EL FOGON',
         ];

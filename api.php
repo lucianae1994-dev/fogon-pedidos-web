@@ -36,6 +36,18 @@ function migrar_mercado_pago(mysqli $m): void {
 }
 migrar_mercado_pago($mysqli);
 
+/** v2: medio de pago de Mercado Pago (ej. "Visa credito - 3 cuotas"). */
+function migrar_mercado_pago_v2(mysqli $m): void {
+    try {
+        $r = $m->query("SELECT valor FROM config_portal WHERE clave='migracion_mp_v2'");
+        if ($r && $r->fetch_assoc()) return;
+        if (!$m->query("ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS mp_medio VARCHAR(120) NULL")) return;
+        $m->query("INSERT INTO config_portal (clave, valor) VALUES ('migracion_mp_v2', '1') ON DUPLICATE KEY UPDATE valor='1'");
+    } catch (Throwable $e) {
+    }
+}
+migrar_mercado_pago_v2($mysqli);
+
 /** true si a este nivel de cliente se le puede mostrar el precio en el portal.
  * Definida aca (no en config.php) porque config.php no se despliega por Git
  * (tiene contrasenas) y este archivo si. */
@@ -87,7 +99,7 @@ function mp_link_pedido(mysqli $mysqli, int $id): array {
         'items' => $items,
         'external_reference' => (string)$id,
         'notification_url' => $base . '/api.php?accion=mp_webhook',
-        'back_urls' => ['success' => $base . '/', 'failure' => $base . '/', 'pending' => $base . '/'],
+        'back_urls' => ['success' => $base . '/?mp=ok', 'failure' => $base . '/?mp=error', 'pending' => $base . '/?mp=pendiente'],
         'auto_return' => 'approved',
         'statement_descriptor' => 'EL FOGON',
     ];
@@ -607,12 +619,21 @@ switch ($accion) {
             $stmt->execute();
             $ped = $stmt->get_result()->fetch_assoc();
             if ($ped && $monto + 0.01 >= (float)$ped['total']) {
+                // Medio de pago legible: "Visa - credito - 3 cuotas"
+                $tipos = ['credit_card' => 'credito', 'debit_card' => 'debito', 'account_money' => 'dinero en cuenta',
+                          'ticket' => 'efectivo', 'bank_transfer' => 'transferencia', 'prepaid_card' => 'prepaga'];
+                $medio = ucfirst((string)($pago['payment_method_id'] ?? ''));
+                $t = (string)($pago['payment_type_id'] ?? '');
+                if ($t !== '') $medio .= ' - ' . ($tipos[$t] ?? $t);
+                $cuotas = (int)($pago['installments'] ?? 1);
+                if ($cuotas > 1) $medio .= " - $cuotas cuotas";
+                $medio = mb_substr(trim($medio, ' -'), 0, 120);
                 $stmt = $mysqli->prepare(
-                    "UPDATE pedidos SET pagado=1, pagado_en=IFNULL(pagado_en, NOW()), mp_payment_id=?, pago_monto=?,
+                    "UPDATE pedidos SET pagado=1, pagado_en=IFNULL(pagado_en, NOW()), mp_payment_id=?, pago_monto=?, mp_medio=?,
                             estado = IF(estado IN ('nuevo','visto','pendiente_pago'), 'confirmado', estado)
                      WHERE id=?"
                 );
-                $stmt->bind_param('sdi', $pagoId, $monto, $pid);
+                $stmt->bind_param('sdsi', $pagoId, $monto, $medio, $pid);
                 $stmt->execute();
             }
         }
