@@ -13,3 +13,7 @@ _setup_once.php
 
 .DS_Store
 Thumbs.db
+
+# Atajo local para subir cambios (no va al servidor)
+subir_web.bat
+subir_web_auto.bat

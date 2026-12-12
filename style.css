@@ -543,3 +543,8 @@ body { overflow-x: hidden; }
 .btn-whats { background: #fff; color: #128c4a; border: 2px solid #25d366; gap: 10px; box-shadow: 0 2px 8px rgba(37,211,102,.3); }
 .btn-whats:hover { background: #effbf3; }
 .btn-whats-img { height: 30px; width: 30px; display: block; }
+
+/* ---- Mis pedidos: botones de pago / WhatsApp ---- */
+.pedido-card-footer { flex-wrap: wrap; gap: 10px; }
+.btn-whats-sm { padding: 8px 16px; font-size: 13.5px; margin: 0; }
+.btn-whats-sm .btn-whats-img { height: 22px; width: 22px; }

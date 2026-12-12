@@ -636,7 +636,7 @@ function renderMisPedidos(pedidos) {
       ${notasHtml}
       <div class="pedido-card-footer">
         <button type="button" class="btn-pdf" data-accion="pdf-pedido" data-id="${p.id}">&#128196; Exportar PDF</button>
-        ${Number(p.pagado) ? '<span class="pagado-badge">&#10003; Pagado</span>' : (puedePagarOnline(p) ? `<button type="button" class="btn-mp" data-accion="pagar-pedido" data-id="${p.id}">Pagar con Mercado Pago</button>` : '')}
+        ${Number(p.pagado) ? '<span class="pagado-badge">&#10003; Pagado</span>' : (puedePagarOnline(p) ? `<button type="button" class="btn-mp" data-accion="pagar-pedido" data-id="${p.id}">Pagar con Mercado Pago</button><button type="button" class="btn-whats btn-whats-sm" data-accion="whats-pedido" data-id="${p.id}"><img src="img/whatsapp.png" alt="" class="btn-whats-img"> WhatsApp</button>` : '')}
         ${verPrecio() ? `<div class="pedido-card-total">Total: <strong>${money(p.total)}</strong></div>` : ''}
       </div>
     `;
@@ -645,6 +645,12 @@ function renderMisPedidos(pedidos) {
 }
 
 $('#listaMisPedidos').addEventListener('click', (e) => {
+  const whats = e.target.closest('button[data-accion="whats-pedido"]');
+  if (whats) {
+    const ped = misPedidosCache.find((x) => Number(x.id) === Number(whats.dataset.id));
+    if (ped) window.open(`https://wa.me/${WHATSAPP_FOGON}?text=${encodeURIComponent(mensajeWhatsPedido(ped))}`, '_blank');
+    return;
+  }
   const pagar = e.target.closest('button[data-accion="pagar-pedido"]');
   if (pagar) { pagarPedido(Number(pagar.dataset.id), pagar); return; }
   const btn = e.target.closest('button[data-accion="pdf-pedido"]');

@@ -9,6 +9,33 @@ cors();
 $accion = $_GET['accion'] ?? '';
 $mysqli = db();
 
+/** Actualiza la base sola, una unica vez (columnas de Mercado Pago). Si la
+ * base no deja hacerlo, no rompe nada y se vuelve a intentar en el proximo
+ * pedido. Es lo mismo que migracion_segura.sql, para no depender de phpMyAdmin. */
+function migrar_mercado_pago(mysqli $m): void {
+    try {
+        $r = $m->query("SELECT valor FROM config_portal WHERE clave='migracion_mp_v1'");
+        if ($r && $r->fetch_assoc()) return;
+        $sqls = [
+            "ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS mp_link VARCHAR(600) NULL",
+            "ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS mp_preference_id VARCHAR(100) NULL",
+            "ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS mp_payment_id VARCHAR(40) NULL",
+            "ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pagado TINYINT(1) NOT NULL DEFAULT 0",
+            "ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pagado_en DATETIME NULL",
+            "ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS pago_monto DECIMAL(12,2) NULL",
+            "ALTER TABLE pedidos MODIFY estado ENUM('nuevo','visto','confirmado','pendiente_pago','preparando','listo','enviado','entregado','completado','cancelado') NOT NULL DEFAULT 'nuevo'",
+            "ALTER TABLE clientes ADD COLUMN IF NOT EXISTS margen_reventa DECIMAL(6,2) NOT NULL DEFAULT 0",
+        ];
+        foreach ($sqls as $sql) {
+            if (!$m->query($sql)) return; // sin permisos u otro error: reintenta la proxima vez
+        }
+        $m->query("INSERT INTO config_portal (clave, valor) VALUES ('migracion_mp_v1', '1') ON DUPLICATE KEY UPDATE valor='1'");
+    } catch (Throwable $e) {
+        // no se pudo: se reintenta en la proxima llamada
+    }
+}
+migrar_mercado_pago($mysqli);
+
 /** true si a este nivel de cliente se le puede mostrar el precio en el portal.
  * Definida aca (no en config.php) porque config.php no se despliega por Git
  * (tiene contrasenas) y este archivo si. */
