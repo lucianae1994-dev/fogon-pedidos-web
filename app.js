@@ -522,7 +522,7 @@ function mostrarConfirmacion(pedido) {
   const totalRow = document.querySelector('.conf-total');
   if (totalRow) totalRow.classList.toggle('hidden', !verPrecio());
   $('#confTotal').textContent = money(pedido.total);
-  $('#btnPagarConf').classList.toggle('hidden', !puedePagarOnline(pedido));
+  $('#btnPagarConf').classList.toggle('hidden', !puedePagarOnline(pedido) || metodoPagoElegido === 'Transferencia/Efectivo');
   const whats = metodoPagoElegido === 'Transferencia/Efectivo' && !cot;
   $('#btnWhatsConf').classList.toggle('hidden', !whats);
   $('#confWhatsMsg').classList.toggle('hidden', !whats);
