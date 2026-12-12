@@ -759,6 +759,38 @@ function exportarPedidoPDF(pedido) {
     doc.setFontSize(12);
     doc.setFont(undefined, 'bold');
     doc.text(`Total: ${money(pedido.total)}`, margenDer, y, { align: 'right' });
+    doc.setFont(undefined, 'normal');
+    y += 12;
+  }
+
+  // Datos del pago
+  if (pedido.tipo !== 'cotizacion') {
+    if (y > 250) { doc.addPage(); y = 20; }
+    doc.setFontSize(11);
+    doc.setFont(undefined, 'bold');
+    doc.text('Pago', margenIzq, y);
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(10);
+    y += 6;
+    const lineas = [];
+    if (Number(pedido.pagado)) {
+      lineas.push(['Estado', 'PAGADO']);
+      lineas.push(['Medio', 'Mercado Pago' + (pedido.mp_medio ? ' - ' + pedido.mp_medio : '')]);
+      if (pedido.mp_payment_id) lineas.push(['N\u00b0 de operaci\u00f3n', String(pedido.mp_payment_id)]);
+      if (pedido.pagado_en) lineas.push(['Fecha de pago', fechaLegible(pedido.pagado_en)]);
+      if (pedido.pago_monto) lineas.push(['Monto abonado', money(pedido.pago_monto)]);
+    } else {
+      lineas.push(['Estado', 'Pendiente de pago']);
+      const m = /\[Pago:\s*([^\]]+)\]/.exec(pedido.notas || '');
+      if (m) lineas.push(['M\u00e9todo elegido', m[1]]);
+    }
+    lineas.forEach(([k, v]) => {
+      doc.setTextColor(100);
+      doc.text(`${k}:`, margenIzq, y);
+      doc.setTextColor(0);
+      doc.text(String(v), margenIzq + 42, y);
+      y += 6;
+    });
   }
 
   doc.save(`${pedido.tipo === 'cotizacion' ? 'cotizacion' : 'pedido'}-${pedido.id}.pdf`);

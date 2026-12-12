@@ -527,7 +527,7 @@ switch ($accion) {
 
         $clienteId = (int)$cliente['id'];
         $stmt = $mysqli->prepare(
-            "SELECT id, estado, total, notas, creado_en, pagado, tipo FROM pedidos WHERE cliente_id=? ORDER BY creado_en DESC LIMIT 50"
+            "SELECT id, estado, total, notas, creado_en, pagado, tipo, mp_payment_id, pagado_en, pago_monto, mp_medio FROM pedidos WHERE cliente_id=? ORDER BY creado_en DESC LIMIT 50"
         );
         $stmt->bind_param('i', $clienteId);
         $stmt->execute();
