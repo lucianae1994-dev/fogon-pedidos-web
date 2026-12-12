@@ -538,3 +538,8 @@ body { overflow-x: hidden; }
 /* ---- Boton WhatsApp (pedido por transferencia / efectivo) ---- */
 .btn-whats { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 24px; border: none; border-radius: 999px; background: #25d366; color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; box-shadow: 0 3px 10px rgba(37,211,102,.35); margin: 6px 0; }
 .btn-whats:hover { background: #1ebe5b; }
+
+/* ---- Boton WhatsApp con el logo ---- */
+.btn-whats { background: #fff; color: #128c4a; border: 2px solid #25d366; gap: 10px; box-shadow: 0 2px 8px rgba(37,211,102,.3); }
+.btn-whats:hover { background: #effbf3; }
+.btn-whats-img { height: 30px; width: 30px; display: block; }
