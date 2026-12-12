@@ -112,7 +112,6 @@ function aplicarModoInvitado() {
   $('#avisoInvitado').classList.toggle('hidden', !inv);
   const puedeRevender = !inv && verPrecio();
   $('#margenBox').classList.toggle('hidden', !puedeRevender);
-  $('#pagoOnlineBox').classList.toggle('hidden', !(clienteActual && clienteActual.pago_mp && puedeRevender));
   $('#inputMargen').value = puedeRevender && clienteActual.margen_reventa ? clienteActual.margen_reventa : '';
 }
 
@@ -155,6 +154,7 @@ $('#btnVolverCatalogo').addEventListener('click', () => mostrarVista('#vistaCata
 async function entrarCatalogo() {
   const data = await llamar('catalogo', credenciales());
   productos = data.productos;
+  if (data.whatsapp) WHATSAPP_FOGON = data.whatsapp;
   aplicarModoInvitado();
   cargarOfertas();
   rubroActivo = 'Todos';
@@ -441,7 +441,11 @@ function actualizarCarritoUI() {
 $('#btnCarrito').addEventListener('click', () => $('#panelCarrito').classList.remove('hidden'));
 $('#btnCerrarCarrito').addEventListener('click', () => $('#panelCarrito').classList.add('hidden'));
 
-async function confirmarPedido(pagar) {
+// WhatsApp de El Fogon (con codigo de pais, sin + ni espacios). 549 = Argentina celular.
+let WHATSAPP_FOGON = '5491169499977'; // se pisa con el numero configurado en el programa
+let metodoPagoElegido = '';
+
+async function confirmarPedido(pagar, metodo) {
   const items = Object.values(carrito).map(({ producto, cantidad }) => ({ sku: producto.sku, cantidad }));
   $('#carritoError').classList.add('hidden');
   if (items.length === 0) {
@@ -465,8 +469,9 @@ async function confirmarPedido(pagar) {
       ...credenciales(),
       ...extra,
       items,
-      notas: $('#notasPedido').value.trim(),
+      notas: [metodo ? `[Pago: ${metodo}]` : '', $('#notasPedido').value.trim()].filter(Boolean).join(' '),
     });
+    metodoPagoElegido = metodo || '';
     mostrarConfirmacion(data.pedido);
     if (pagar && puedePagarOnline(data.pedido)) pagarPedido(data.pedido.id, $('#btnPagarConf'));
     carrito = {};
@@ -478,8 +483,18 @@ async function confirmarPedido(pagar) {
     $('#carritoError').classList.remove('hidden');
   }
 }
-$('#btnConfirmarPedido').addEventListener('click', () => confirmarPedido(false));
-$('#btnPagarCarrito').addEventListener('click', () => confirmarPedido(true));
+// Al confirmar: si el cliente puede pagar online, primero elige el metodo de pago.
+$('#btnConfirmarPedido').addEventListener('click', () => {
+  const habilita = clienteActual && clienteActual.pago_mp && !esInvitado() && verPrecio();
+  if (!habilita) { confirmarPedido(false); return; }
+  if (Object.keys(carrito).length === 0) { confirmarPedido(false); return; } // muestra el error de carrito vacio
+  const total = Object.values(carrito).reduce((s, { producto, cantidad }) => s + (producto.precio_descuento || producto.precio || 0) * cantidad, 0);
+  $('#pagoTotal').textContent = money(total);
+  $('#modalPago').classList.remove('hidden');
+});
+$('#btnPagoMP').addEventListener('click', () => { $('#modalPago').classList.add('hidden'); confirmarPedido(true, 'Mercado Pago'); });
+$('#btnPagoOtro').addEventListener('click', () => { $('#modalPago').classList.add('hidden'); confirmarPedido(false, 'Transferencia/Efectivo'); });
+$('#btnPagoCancelar').addEventListener('click', () => $('#modalPago').classList.add('hidden'));
 
 let pedidoConfirmadoActual = null;
 
@@ -508,6 +523,9 @@ function mostrarConfirmacion(pedido) {
   if (totalRow) totalRow.classList.toggle('hidden', !verPrecio());
   $('#confTotal').textContent = money(pedido.total);
   $('#btnPagarConf').classList.toggle('hidden', !puedePagarOnline(pedido));
+  const whats = metodoPagoElegido === 'Transferencia/Efectivo' && !cot;
+  $('#btnWhatsConf').classList.toggle('hidden', !whats);
+  $('#confWhatsMsg').classList.toggle('hidden', !whats);
   mostrarVista('#vistaConfirmacion');
 }
 
@@ -529,6 +547,16 @@ async function pagarPedido(id, btn) {
     btn.textContent = texto;
   }
 }
+function mensajeWhatsPedido(p) {
+  const lineas = (p.items || []).map((it) => `- ${it.cantidad} x ${it.nombre}`).join('\n');
+  return `Hola! Hice el pedido #${p.id} desde el catálogo (${clienteActual ? clienteActual.nombre : ''}).\n\n${lineas}\n\n` +
+    (verPrecio() ? `Total: ${money(p.total)}\n` : '') +
+    'Quiero pagarlo por transferencia / efectivo. ¿Cómo coordinamos?';
+}
+$('#btnWhatsConf').addEventListener('click', () => {
+  if (!pedidoConfirmadoActual) return;
+  window.open(`https://wa.me/${WHATSAPP_FOGON}?text=${encodeURIComponent(mensajeWhatsPedido(pedidoConfirmadoActual))}`, '_blank');
+});
 $('#btnPagarConf').addEventListener('click', (e) => {
   if (pedidoConfirmadoActual) pagarPedido(pedidoConfirmadoActual.id, e.currentTarget);
 });

@@ -421,7 +421,11 @@ switch ($accion) {
         $out = ['max_unidades_default' => 10, 'max_pedidos_dia_default' => 5, 'max_cotizaciones_dia_invitado' => 3];
         $res = $mysqli->query("SELECT clave, valor FROM config_portal");
         $mpTok = '';
+        $out['mp_solo_codigo'] = '1234'; // por defecto solo el codigo de prueba
+        $out['whatsapp_numero'] = '';
         while ($r = $res->fetch_assoc()) {
+            if ($r['clave'] === 'mp_solo_codigo') $out['mp_solo_codigo'] = (string)$r['valor'];
+            if ($r['clave'] === 'whatsapp_numero') $out['whatsapp_numero'] = (string)$r['valor'];
             if (array_key_exists($r['clave'], $out)) $out[$r['clave']] = (int)$r['valor'];
             if ($r['clave'] === 'mp_access_token') $mpTok = trim((string)$r['valor']);
         }
@@ -560,6 +564,21 @@ switch ($accion) {
             $k = 'mp_access_token';
             $v = trim((string)$b['mp_access_token']);
             if ($v === '-') $v = '';
+            $stmt->bind_param('ss', $k, $v);
+            $stmt->execute();
+        }
+        // Quien puede pagar online: un codigo de cliente, o "-" = todos (se guarda vacio).
+        if (array_key_exists('mp_solo_codigo', $b)) {
+            $k = 'mp_solo_codigo';
+            $v = trim((string)$b['mp_solo_codigo']);
+            if ($v === '-') $v = '';
+            $stmt->bind_param('ss', $k, $v);
+            $stmt->execute();
+        }
+        // WhatsApp del negocio: solo digitos, con codigo de pais.
+        if (isset($b['whatsapp_numero'])) {
+            $k = 'whatsapp_numero';
+            $v = preg_replace('/\D+/', '', (string)$b['whatsapp_numero']);
             $stmt->bind_param('ss', $k, $v);
             $stmt->execute();
         }

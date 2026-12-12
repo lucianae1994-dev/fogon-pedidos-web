@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" href="fotos/logoagroelfogon150.png">
 <link rel="apple-touch-icon" href="fotos/logoagroelfogon150.png">
 <meta name="theme-color" content="#234f38">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 
@@ -86,22 +86,6 @@
         <textarea id="notasPedido" placeholder="Notas para el pedido (opcional)"></textarea>
         <div class="carrito-total">Total: <strong id="carritoTotal">$ 0</strong></div>
         <button id="btnConfirmarPedido" class="btn-primario">Confirmar pedido</button>
-        <div id="pagoOnlineBox" class="pago-box hidden">
-          <div class="pago-sep"><span>o pag&aacute; ahora</span></div>
-          <div class="pago-card">
-            <div class="pago-head">
-              <div>
-                <strong>Pag&aacute; online, f&aacute;cil y seguro</strong>
-                <small>Tarjeta de cr&eacute;dito, d&eacute;bito o dinero en cuenta</small>
-              </div>
-            </div>
-            <button id="btnPagarCarrito" class="btn-mp btn-mp-block btn-mp-logo" type="button" aria-label="Pagar ahora con Mercado Pago">
-              <img src="img/mercadopago.png" alt="Mercado Pago" class="btn-mp-img">
-              <span class="btn-mp-txt">Pagar ahora</span>
-            </button>
-            <small class="pago-nota">&#128274; Vas a pagar en el sitio de Mercado Pago. Tu pedido queda registrado igual.</small>
-          </div>
-        </div>
         <p id="carritoError" class="error hidden"></p>
       </div>
     </div>
@@ -117,13 +101,32 @@
       <p id="confFecha" class="muted"></p>
       <div id="confItems" class="conf-items"></div>
       <div class="conf-total">Total: <strong id="confTotal"></strong></div>
+      <p id="confWhatsMsg" class="muted hidden" style="text-align:center">Para coordinar el pago (transferencia o efectivo), envi&aacute;nos tu pedido por WhatsApp.</p>
       <div class="conf-botones">
+        <button id="btnWhatsConf" class="btn-whats hidden" type="button">&#128172; Enviar pedido por WhatsApp</button>
         <button id="btnPagarConf" class="btn-mp hidden" type="button">Pagar con Mercado Pago</button>
         <button id="btnDescargarPdfConf" class="btn-pdf" type="button">&#128196; Exportar PDF</button>
         <button id="btnNuevoPedido" class="btn-primario">Hacer otro pedido</button>
       </div>
     </div>
   </main>
+
+  <!-- ================= METODO DE PAGO ================= -->
+  <div id="modalPago" class="modal-overlay hidden">
+    <div class="modal-box modal-pago-box">
+      <h2 class="pago-titulo">Eleg&iacute; tu m&eacute;todo de pago</h2>
+      <p class="pago-sub">Total del pedido: <strong id="pagoTotal"></strong></p>
+      <button type="button" id="btnPagoMP" class="pago-opcion pago-opcion-mp">
+        <img src="img/mercadopago.png" alt="Mercado Pago" class="pago-opcion-logo">
+        <span class="pago-opcion-txt"><strong>Mercado Pago</strong><small>Tarjeta, d&eacute;bito o dinero en cuenta</small></span>
+      </button>
+      <button type="button" id="btnPagoOtro" class="pago-opcion">
+        <span class="pago-opcion-ico">&#127974;</span>
+        <span class="pago-opcion-txt"><strong>Transferencia / Efectivo</strong><small>Coordinamos el pago con vos</small></span>
+      </button>
+      <button type="button" id="btnPagoCancelar" class="btn-link pago-cancelar">Volver al carrito</button>
+    </div>
+  </div>
 
   <!-- ================= OFERTA (imagen ampliada) ================= -->
   <div id="modalOferta" class="modal-overlay hidden">
@@ -178,6 +181,6 @@
     <div><strong>Agroveterinaria El Fog&oacute;n</strong><br>Proveedor Veterinario &middot; catalogofogon.com</div>
   </footer>
 
-  <script src="app.js?v=19"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>

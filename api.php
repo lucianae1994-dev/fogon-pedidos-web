@@ -89,12 +89,19 @@ function mp_link_pedido(mysqli $mysqli, int $id): array {
     return ['link' => $link, 'total' => $total];
 }
 
-/** Quien puede pagar online con Mercado Pago. Por ahora solo el cliente con
- * este codigo de acceso (para probar). Cuando este listo para todos: dejar ''. */
-const MP_SOLO_CODIGO = '1234';
+function config_texto(mysqli $mysqli, string $clave, ?string $defecto = null): ?string {
+    $stmt = $mysqli->prepare("SELECT valor FROM config_portal WHERE clave=?");
+    $stmt->bind_param('s', $clave);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    return $row ? (string)$row['valor'] : $defecto;
+}
+// Se configura desde el programa (pestaña Mercado Pago y WhatsApp). Sin dato = solo '1234'; '' = todos.
 function mp_habilitado(array $cliente): bool {
+    global $mysqli;
     if (!empty($cliente['es_invitado'])) return false;
-    return MP_SOLO_CODIGO === '' || (string)$cliente['codigo_acceso'] === MP_SOLO_CODIGO;
+    $solo = config_texto($mysqli, 'mp_solo_codigo', '1234');
+    return $solo === '' || (string)$cliente['codigo_acceso'] === $solo;
 }
 
 function stock_nivel(?int $actual, ?int $minimo): string {
@@ -306,7 +313,7 @@ switch ($accion) {
                 'precio_descuento' => $verPrecio ? $precios['precio_descuento'] : null,
             ];
         }
-        json_out(['productos' => $productos, 'nivel_precio' => $cliente['nivel_precio'], 'ver_precio' => $verPrecio, 'invitado' => (bool)$cliente['es_invitado'], 'margen_reventa' => (float)($cliente['margen_reventa'] ?? 0)]);
+        json_out(['productos' => $productos, 'nivel_precio' => $cliente['nivel_precio'], 'ver_precio' => $verPrecio, 'whatsapp' => config_texto($mysqli, 'whatsapp_numero', ''), 'invitado' => (bool)$cliente['es_invitado'], 'margen_reventa' => (float)($cliente['margen_reventa'] ?? 0)]);
         break;
 
     // ------------------------------------------------------------------
