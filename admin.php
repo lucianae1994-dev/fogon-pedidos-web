@@ -432,6 +432,18 @@ switch ($accion) {
         json_out(['ok' => true]);
         break;
 
+    // Elimina un pedido (y sus items por ON DELETE CASCADE). Irreversible.
+    case 'pedido_eliminar':
+        $b = body_json();
+        $id = (int)($b['id'] ?? 0);
+        if ($id <= 0) json_error('Falta el numero de pedido.');
+        $stmt = $mysqli->prepare("DELETE FROM pedidos WHERE id=?");
+        $stmt->bind_param('i', $id);
+        $stmt->execute();
+        if ($stmt->affected_rows < 1) json_error('El pedido no existe o ya fue eliminado.');
+        json_out(['ok' => true]);
+        break;
+
     // ------------------------------------------------------------------
     // Valores por defecto de limites (0 = sin limite).
     // Re-vincula fotos que quedaron en la carpeta /fotos pero se perdieron del
