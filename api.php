@@ -48,6 +48,45 @@ function migrar_mercado_pago_v2(mysqli $m): void {
 }
 migrar_mercado_pago_v2($mysqli);
 
+/** v3: ultima conexion de cada cliente y bloqueo automatico por inactividad.
+ * A los clientes existentes se les da "hoy" como ultima conexion (3 meses de gracia). */
+function migrar_conexion(mysqli $m): void {
+    try {
+        $r = $m->query("SELECT valor FROM config_portal WHERE clave='migracion_conexion_v1'");
+        if ($r && $r->fetch_assoc()) return;
+        if (!$m->query("ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ultima_conexion DATETIME NULL")) return;
+        if (!$m->query("ALTER TABLE clientes ADD COLUMN IF NOT EXISTS bloqueo_auto TINYINT(1) NOT NULL DEFAULT 0")) return;
+        $m->query("UPDATE clientes SET ultima_conexion=NOW() WHERE ultima_conexion IS NULL");
+        $m->query("INSERT INTO config_portal (clave, valor) VALUES ('migracion_conexion_v1', '1') ON DUPLICATE KEY UPDATE valor='1'");
+    } catch (Throwable $e) {
+    }
+}
+migrar_conexion($mysqli);
+
+/** Desactiva solo a los clientes que no entraron en los ultimos 3 meses. */
+function bloquear_inactivos(mysqli $m): void {
+    try {
+        $m->query("UPDATE clientes SET activo=0, bloqueo_auto=1
+                   WHERE activo=1 AND es_invitado=0 AND ultima_conexion IS NOT NULL
+                     AND ultima_conexion < (NOW() - INTERVAL 3 MONTH)");
+    } catch (Throwable $e) {
+    }
+}
+bloquear_inactivos($mysqli);
+
+/** Registra la conexion (como mucho una vez por hora en el catalogo). */
+function registrar_conexion(mysqli $m, int $id, bool $siempre): void {
+    try {
+        $sql = $siempre
+            ? "UPDATE clientes SET ultima_conexion=NOW() WHERE id=?"
+            : "UPDATE clientes SET ultima_conexion=NOW() WHERE id=? AND (ultima_conexion IS NULL OR ultima_conexion < (NOW() - INTERVAL 1 HOUR))";
+        $st = $m->prepare($sql);
+        $st->bind_param('i', $id);
+        $st->execute();
+    } catch (Throwable $e) {
+    }
+}
+
 /** true si a este nivel de cliente se le puede mostrar el precio en el portal.
  * Definida aca (no en config.php) porque config.php no se despliega por Git
  * (tiene contrasenas) y este archivo si. */
@@ -237,7 +276,20 @@ switch ($accion) {
     case 'login':
         $b = body_json();
         $cliente = cliente_por_codigo($mysqli, (string)($b['codigo'] ?? ''));
-        if (!$cliente) json_error('Codigo de acceso invalido.', 401);
+        if (!$cliente) {
+            try {
+                $cod = trim((string)($b['codigo'] ?? ''));
+                $st = $mysqli->prepare("SELECT id FROM clientes WHERE codigo_acceso=? AND bloqueo_auto=1 AND activo=0 AND es_invitado=0");
+                $st->bind_param('s', $cod);
+                $st->execute();
+                if ($st->get_result()->fetch_assoc()) {
+                    json_error('Tu acceso se desactivo por mas de 3 meses sin ingresar. Comunicate con El Fogon para reactivarlo.', 403);
+                }
+            } catch (Throwable $e) {
+            }
+            json_error('Codigo de acceso invalido.', 401);
+        }
+        registrar_conexion($mysqli, (int)$cliente['id'], true);
         json_out([
             'ok' => true,
             'cliente' => [
@@ -309,6 +361,7 @@ switch ($accion) {
         $b = body_json();
         $cliente = resolver_cliente($mysqli, $b);
         if (!$cliente) json_error('Codigo de acceso invalido.', 401);
+        if (empty($cliente['es_invitado'])) registrar_conexion($mysqli, (int)$cliente['id'], false);
         $defUnidades = config_num($mysqli, 'max_unidades_default', 10);
 
         $res = $mysqli->query(

@@ -793,5 +793,8 @@ function exportarPedidoPDF(pedido) {
     });
   }
 
-  doc.save(`${pedido.tipo === 'cotizacion' ? 'cotizacion' : 'pedido'}-${pedido.id}.pdf`);
+  const nombreArchivo = String((clienteActual && clienteActual.nombre) || pedido.cliente || '')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  doc.save(`${pedido.tipo === 'cotizacion' ? 'cotizacion' : 'pedido'}-${pedido.id}${nombreArchivo ? '-' + nombreArchivo : ''}.pdf`);
 }

@@ -299,6 +299,21 @@ switch ($accion) {
 
     // ------------------------------------------------------------------
     case 'clientes_listar':
+        // Asegura las columnas y aplica el bloqueo por inactividad (3 meses sin entrar).
+        try {
+            $r = $mysqli->query("SELECT valor FROM config_portal WHERE clave='migracion_conexion_v1'");
+            if (!($r && $r->fetch_assoc())) {
+                if ($mysqli->query("ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ultima_conexion DATETIME NULL")
+                    && $mysqli->query("ALTER TABLE clientes ADD COLUMN IF NOT EXISTS bloqueo_auto TINYINT(1) NOT NULL DEFAULT 0")) {
+                    $mysqli->query("UPDATE clientes SET ultima_conexion=NOW() WHERE ultima_conexion IS NULL");
+                    $mysqli->query("INSERT INTO config_portal (clave, valor) VALUES ('migracion_conexion_v1', '1') ON DUPLICATE KEY UPDATE valor='1'");
+                }
+            }
+            $mysqli->query("UPDATE clientes SET activo=0, bloqueo_auto=1
+                            WHERE activo=1 AND es_invitado=0 AND ultima_conexion IS NOT NULL
+                              AND ultima_conexion < (NOW() - INTERVAL 3 MONTH)");
+        } catch (Throwable $e) {
+        }
         $res = $mysqli->query("SELECT * FROM clientes WHERE es_invitado=0 ORDER BY nombre ASC");
         json_out(['clientes' => $res->fetch_all(MYSQLI_ASSOC)]);
         break;
@@ -333,7 +348,17 @@ switch ($accion) {
             $dup = $mysqli->errno === 1062;
             json_error($dup ? 'Ese codigo de acceso ya esta en uso.' : ('Error al guardar: ' . $mysqli->error));
         }
-        json_out(['ok' => true, 'id' => $id > 0 ? $id : $mysqli->insert_id]);
+        $idGuardado = $id > 0 ? $id : $mysqli->insert_id;
+        // Cliente activo: si estaba bloqueado por inactividad (o es nuevo), se reinicia su plazo de 3 meses.
+        try {
+            $st = $mysqli->prepare("UPDATE clientes SET bloqueo_auto=0, ultima_conexion=NOW()
+                                    WHERE id=? AND activo=1
+                                      AND (ultima_conexion IS NULL OR bloqueo_auto=1 OR ultima_conexion < (NOW() - INTERVAL 3 MONTH))");
+            $st->bind_param('i', $idGuardado);
+            $st->execute();
+        } catch (Throwable $e) {
+        }
+        json_out(['ok' => true, 'id' => $idGuardado]);
         break;
 
     case 'clientes_eliminar':
